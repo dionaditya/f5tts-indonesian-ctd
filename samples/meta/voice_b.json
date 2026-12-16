@@ -1,0 +1,7 @@
+{
+  "label": "Voice B — same sentence, CPU",
+  "text": "Halo, nama saya Rani. Saya akan membacakan pengumuman singkat untuk semua peserta rapat hari ini.",
+  "note": "Identical text and settings to Voice A; only the reference clip changed (a different podcast speaker). This is what changing the speaker looks like — no retraining involved.",
+  "asr": 0.57,
+  "group": "cpu"
+}

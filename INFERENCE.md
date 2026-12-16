@@ -108,9 +108,51 @@ Put it behind nginx with a long `proxy_read_timeout` (≥600 s on CPU) — see t
 For interactive latency, run this shim on the GPU box instead of the VPS
 (`--device cuda`), and keep the VPS for static samples.
 
-## Reference clips matter more than knobs
+## Changing the speaker
 
-Same sentence, same checkpoint, different reference clips scored 0.44 vs 0.81 ASR
-similarity in `pipeline/infer_best.sh`. Use 3–12 s of clean single-speaker audio with an
-accurate transcript; avoid segments with music, laughter or overlap. `--nfe_step` 32–48
-and `--cfg_strength 2.0` are the sane defaults; going past 64 buys almost nothing.
+There is **no speaker ID or embedding in F5-TTS** — the voice *is* the reference clip. The
+model reads `ref.wav` + its exact transcript and continues in that timbre, so switching
+speaker is switching those two arguments:
+
+```bash
+./tts.sh "Teks baru." out.wav refs/budi.wav refs/budi.txt     # voice = refs/budi
+./tts.sh "Teks baru." out2.wav refs/sari.wav refs/sari.txt    # voice = refs/sari
+```
+
+A voice preset is therefore just two files next to each other:
+
+```
+refs/<voice>.wav   3–12 s of that speaker, single voice, no music/laughter/overlap
+refs/<voice>.txt   exactly what the clip says (punctuation optional, words must match)
+```
+
+Recording a new reference from your own audio:
+
+```bash
+# 1. cut 8-10 s of clean speech (ffmpeg -ss/-t on the source, or any editor)
+ffmpeg -ss 00:03:12 -t 9 -i source.mp3 -ar 24000 -ac 1 refs/sari.wav
+# 2. transcribe it, then CORRECT the text by hand — a wrong transcript is worse than none
+/root/.venvs/tts/bin/python - <<'PY'
+from faster_whisper import WhisperModel
+import soundfile as sf, torch, torchaudio
+a, sr = sf.read("refs/sari.wav", dtype="float32")
+a16 = torchaudio.functional.resample(torch.from_numpy(a).unsqueeze(0), sr, 16000).squeeze(0).numpy()
+segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(a16, language="id", beam_size=5)
+print(" ".join(s.text.strip() for s in segs))
+PY
+```
+
+Two things to expect from this checkpoint:
+
+- **The corpus leaks into the clone.** The finetune saw ~17 podcast speakers, so a
+  reference very unlike that set (much higher pitch, very different accent) comes out
+  halfway toward the podcast timbre. Female refs pull toward the corpus's female voices;
+  a clean broadcast-style male ref works best.
+- **Reference quality ≫ parameter tuning.** Same checkpoint, same sentence, refs chosen
+  automatically: 0.44 vs 0.81 ASR similarity (`pipeline/infer_best.sh`). If a voice
+  sounds wrong, change the ref before touching `--nfe_step`/`--cfg_strength`.
+
+For a fixed set of production voices, keep one `refs/<name>.{wav,txt}` per voice, and have
+the service accept a voice name instead of a path (`voices/` dict in the shim). A voice
+you need to sound *native* — not corpus-tinted — needs its own finetune on that speaker's
+data, not a better reference.

@@ -1,0 +1,7 @@
+{
+  "label": "Voice A — same sentence, CPU",
+  "text": "Halo, nama saya Rani. Saya akan membacakan pengumuman singkat untuk semua peserta rapat hari ini.",
+  "note": "Generated on the VPS CPU (nfe 16). Reference clip = a male podcast speaker (the same clip used for sample_1 and sample_3, which is why those two sound alike).",
+  "asr": 0.71,
+  "group": "cpu"
+}
