@@ -128,6 +128,7 @@ page = f"""<!doctype html>
 </main>
 <footer>
   Model: <a href="https://github.com/dionaditya/f5tts-indonesian-ctd/releases/tag/v1.0">f5tts-indonesian-ctd v1.0</a>
+  · <a href="/models.html">model files (baseline + finetuned)</a>
   · raw files <code>/samples/*.wav</code> · references <code>/refs/*.wav</code>
 </footer>
 </body></html>

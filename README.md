@@ -154,6 +154,18 @@ The structural fix, if nativeness matters: replace the char tokenizer with a G2P
 tokenizer (espeak-ng `id` phonemes) so pronunciation is supervised instead of guessed.
 More epochs on dirty transcripts does not fix wrong supervision.
 
+## Weights: baseline and finetune
+
+Both downloadable — [release v1.0](https://github.com/dionaditya/f5tts-indonesian-ctd/releases/tag/v1.0)
+or <https://tts.qilion.web.id/models>:
+
+| file | what | size | sha256 |
+|---|---|---|---|
+| `F5TTS_ctd_15ep_fp16.safetensors` | finetune, 15 epochs, fp16 EMA | 674.2 MB | `dbd46ec2…96ec1` |
+| `F5TTS_v1_Base_model_1250000.safetensors` | upstream baseline, untouched fp32 | 1348.4 MB | `670900fd…6a38` |
+
+See [models/README.md](models/README.md).
+
 ## Running inference
 
 See [INFERENCE.md](INFERENCE.md). Short version, on a CPU-only box (measured: 141 s for
