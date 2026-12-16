@@ -1,0 +1,11 @@
+{
+  "label": "CPU check — VPS, no GPU",
+  "text": "Selamat pagi, ini uji coba model bahasa Indonesia yang baru selesai dilatih.",
+  "note": "Generated on the VPS (16-core Xeon, CPU only) with the released fp16 weights, --nfe_step 16: 4.45 s of audio in 141 s wall clock (~32x slower than realtime). Proves the exported model loads and speaks outside the training GPU.",
+  "asr": 0.87,
+  "group": "cpu",
+  "seconds_audio": 4.45,
+  "seconds_wall": 141,
+  "device": "cpu",
+  "nfe_step": 16
+}

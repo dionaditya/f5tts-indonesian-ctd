@@ -1,0 +1,1 @@
+{"label": "Santai / pagi hari", "group": "gpu", "asr": 0.61, "text": "Selamat pagi! Hari ini cuacanya cerah sekali, cocok untuk jalan-jalan pagi sambil menikmati secangkir kopi.", "note": "RTX 4090, --nfe_step 48, best of 3 reference clips. Weakest of the three — still slurs a couple of words."}
