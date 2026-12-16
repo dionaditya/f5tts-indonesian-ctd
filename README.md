@@ -119,8 +119,9 @@ unusable. `--nfe_step 48`, `--cfg_strength 2.0` was the quality/latency sweet sp
 
 `F5TTS_ctd_15ep_fp16.safetensors` — 674 MB, fp16 EMA weights, 366 tensors
 (sha256 `dbd46ec247eff0c77175062c43237e3037eac03fa1c1b4f676475f7e53696ec1`).
-Not committed to git (size); generate it with `pipeline/export_model.sh`, or download
-from the release/issue linked in the repo. Load with:
+Not committed to git (GitHub's 100 MB blob limit); grab it from the
+[v1.0 release](https://github.com/dionaditya/f5tts-indonesian-ctd/releases/tag/v1.0)
+or rebuild it with `pipeline/export_model.sh`. Load with:
 
 ```bash
 python -m f5_tts.infer.infer_cli -m F5TTS_v1_Base \
