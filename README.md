@@ -129,6 +129,19 @@ python -m f5_tts.infer.infer_cli -m F5TTS_v1_Base \
   -r ref.wav -s "reference transcript" -t "Teks yang mau diucapkan." -o out
 ```
 
+## Running inference
+
+See [INFERENCE.md](INFERENCE.md). Short version, on a CPU-only box (measured: 141 s for
+4.45 s of audio at `--nfe_step 16`, ASR round-trip 0.87):
+
+```bash
+./inference/tts.sh "Selamat pagi, ini uji coba model bahasa Indonesia." out.wav
+```
+
+On a GPU it is the same command with `DEVICE=cuda`, ~9 s per sentence. `inference/tts_run.py`
+exists because the torchcodec wheel shipped with f5-tts cannot load on these images —
+it substitutes soundfile for `torchaudio.load` before the model loads.
+
 ## Notes on the corpus
 
 Training audio is third-party podcast content and is **not** redistributed here; the
