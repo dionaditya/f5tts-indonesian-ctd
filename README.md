@@ -41,6 +41,7 @@ the serving path. Next lever is dataset filtering, then more epochs.
 ```
 pipeline/bootstrap.sh            deps (torch cu121, faster-whisper, F5-TTS editable), pretrained weights
 pipeline/prepare_ctd_f5.py       episode → whisper transcripts → word-boundary chunks → F5-TTS dataset
+pipeline/clean_transcripts.py    repair those transcripts before training (see "Why words get mispronounced")
 pipeline/run_v3.sh               parallel prep (4 shards) → dataset build → 5-epoch finetune, auto-restart
 pipeline/train_more.sh           continue to 15 total epochs from model_last.pt
 pipeline/infer_best.sh           best-of-N sample generation, scored by ASR round-trip
@@ -128,6 +129,30 @@ python -m f5_tts.infer.infer_cli -m F5TTS_v1_Base \
   -p F5TTS_ctd_15ep_fp16.safetensors -v data/Emilia_ZH_EN_pinyin/vocab.txt \
   -r ref.wav -s "reference transcript" -t "Teks yang mau diucapkan." -o out
 ```
+
+## Why words get mispronounced (uji → "yuji", page → "paji")
+
+F5-TTS tokenizes Latin text **character by character** — there is no G2P, no lexicon, no
+phoneme vocabulary, so every letter→sound mapping is inferred purely from (audio, text)
+pairs. Three consequences:
+
+1. **Whisper noise becomes pronunciation law.** whisper-medium on casual code-switching
+   Indonesian duplicates phrases and invents English fillers; a real training transcript
+   here read "Doanya Doanya … Well Beda sama kakaknya selalu". Training on that teaches the
+   model a wrong mapping. `pipeline/clean_transcripts.py` drops exactly those segments
+   (dup-runs, dup-phrase loops, words/second outliers, language drift) and expands written
+   shorthand — but deliberately does *not* rewrite spoken colloquials ("gak" → "tidak"
+   would teach the model to hear /gak/ and say "tidak").
+2. **Code-switching is trained in.** Speakers read English spellings with Indonesian
+   phonology, so the audio says /pej/ while the text says "page" — the model learns
+   g→/dʒ/ in that position, which is how "page" comes out "paji".
+3. **Glide insertion can be faithful, not broken.** Indonesian inserts [j]/[w] before
+   vowels ("uang" → [waŋ]); "uji" → "yuji" may be the model copying 17 speakers rather
+   than misreading the text.
+
+The structural fix, if nativeness matters: replace the char tokenizer with a G2P/phone
+tokenizer (espeak-ng `id` phonemes) so pronunciation is supervised instead of guessed.
+More epochs on dirty transcripts does not fix wrong supervision.
 
 ## Running inference
 
