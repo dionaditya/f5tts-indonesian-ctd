@@ -12,6 +12,24 @@ clock, so the API is a job queue rather than a blocking call.
 | `tts-api.service` | systemd unit, `127.0.0.1:8810` |
 | `nginx-location.conf` | `/api/` proxy with 1200 s read timeout + `/generate` shortcut |
 
+## Custom reference audio (voice cloning)
+
+    POST /api/voices        multipart: file=<audio>, name=<slug>, transcript=<text>
+                            -> {name, seconds, transcript, auto_transcribed, rms, peak,
+                                source_sr, clipped, warning}
+    DELETE /api/voices/{name}   remove an uploaded voice (built-ins are protected)
+
+Accepts wav/mp3/m4a/flac/ogg up to 25 MB, 2–15 s of one speaker. The clip is decoded,
+mixed to mono, resampled to 24 kHz, and rejected when it is silent (rms < 0.004), too short
+(< 2 s) or undecodable. With no `transcript` supplied it is auto-transcribed by
+whisper-small — useful, and dangerous if taken on trust: whisper turned "keluarga" into
+"duarga" on our own clip, and a wrong transcript teaches the wrong pronunciation. The API
+returns `auto_transcribed: true` and `clipped: true` so the UI can warn.
+
+Uploaded voices live in `/var/lib/tts/voices/`, are listed alongside the built-ins (marked
+`builtin: false`), and are pruned to the newest 40. The page exposes both a file picker and
+a microphone recorder (`MediaRecorder`).
+
 ## Worker count: measured, not guessed
 
 Same 3.5 s sentence at `--nfe_step 12` on this 16-core VPS, jobs pinned with `taskset`:

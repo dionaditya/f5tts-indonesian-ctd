@@ -8,23 +8,26 @@
   :root { color-scheme: dark; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif;
          background:#0b0d12; color:#e8ecf1; }
-  header, main { max-width:760px; margin:0 auto; padding:2.2rem 1.4rem 0; }
+  header, main { max-width:780px; margin:0 auto; padding:2.2rem 1.4rem 0; }
   h1 { margin:0 0 .35rem; font-size:1.45rem; letter-spacing:-.01em; }
   .sub { color:#93a1b3; font-size:.9rem; line-height:1.6; }
   .sub code { background:#171c26; padding:.08rem .32rem; border-radius:4px; }
   .card { background:#141924; border:1px solid #202836; border-radius:12px;
-          padding:1.2rem; margin:1.2rem 0; }
+          padding:1.2rem; margin:1.1rem 0; }
+  .card h2 { margin:0 0 .8rem; font-size:.78rem; text-transform:uppercase;
+             letter-spacing:.07em; color:#7d8da3; font-weight:600; }
   label { display:block; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em;
           color:#7d8da3; margin:0 0 .4rem; }
-  textarea, select { width:100%; box-sizing:border-box; background:#0e131c; color:#e8ecf1;
-          border:1px solid #253044; border-radius:8px; padding:.7rem .8rem; font:inherit;
-          font-size:.92rem; }
-  textarea { min-height:110px; resize:vertical; line-height:1.5; }
+  textarea, select, input[type=text], input[type=file] { width:100%; box-sizing:border-box;
+          background:#0e131c; color:#e8ecf1; border:1px solid #253044; border-radius:8px;
+          padding:.7rem .8rem; font:inherit; font-size:.9rem; }
+  textarea { min-height:100px; resize:vertical; line-height:1.5; }
   .row { display:flex; gap:.9rem; margin-top:.9rem; flex-wrap:wrap; }
   .row > div { flex:1 1 180px; }
   .count { text-align:right; font-size:.75rem; color:#5d6b80; margin-top:.3rem; }
   button { background:#1d2c44; color:#9fc4ff; border:0; border-radius:8px;
-           padding:.7rem 1.1rem; font:inherit; font-size:.9rem; cursor:pointer; }
+           padding:.65rem 1rem; font:inherit; font-size:.88rem; cursor:pointer; }
+  button.ghost { background:#161d29; color:#8fa4bf; }
   button:disabled { opacity:.45; cursor:not-allowed; }
   .bar { height:6px; background:#101722; border-radius:4px; overflow:hidden; margin:.8rem 0 .5rem; }
   .bar > i { display:block; height:100%; width:20%; background:#3d6fd4;
@@ -33,11 +36,13 @@
   .status { font-size:.86rem; color:#9fb0c6; min-height:1.3rem; }
   .status b { color:#c9d7ea; }
   .err { color:#e8837a; }
+  .warn { color:#e0b070; font-size:.82rem; line-height:1.55; margin-top:.5rem; }
+  .okline { color:#7fc99a; font-size:.82rem; line-height:1.55; margin-top:.5rem; }
   audio { width:100%; margin:.6rem 0 .2rem; }
   .meta { color:#6f7f95; font-size:.76rem; }
   .meta a { color:#6ea8fe; }
-  .hint { font-size:.78rem; color:#5d6b80; line-height:1.6; margin-top:.6rem; }
-  footer { max-width:760px; margin:0 auto; padding:1rem 1.4rem 3rem; color:#5d6b80; font-size:.78rem; }
+  footer { max-width:780px; margin:0 auto; padding:1rem 1.4rem 3rem; color:#5d6b80; font-size:.78rem; }
+  footer a { color:#6ea8fe; }
 </style>
 </head>
 <body>
@@ -45,13 +50,13 @@
   <h1>Generate Indonesian speech</h1>
   <div class="sub">
     Finetuned F5-TTS on the VPS <strong>CPU</strong> — no GPU here, so a sentence takes
-    minutes, not seconds. Jobs are queued and run in parallel across workers; leave the
-    tab open and it will fill in when the audio is ready.
+    minutes. Jobs run across 2 workers; keep the tab open and it fills in when ready.
   </div>
 </header>
 
 <main>
   <div class="card">
+    <h2>1 · teks</h2>
     <label for="text">Teks (Indonesian)</label>
     <textarea id="text" maxlength="400" placeholder="Tulis kalimat bahasa Indonesia di sini…">Selamat pagi, ini contoh suara hasil model teks ke ucapan bahasa Indonesia.</textarea>
     <div class="count"><span id="count">0</span>/400</div>
@@ -85,10 +90,43 @@
       <audio id="player" controls></audio>
       <div class="meta"><span id="rinfo"></span> · <a id="dl" download>download wav</a></div>
     </div>
-    <div class="hint" id="hint">
-      First job of the day also loads the model (~20 s). Rough cost on this box:
-      ~35 s of CPU time per second of audio at 16 steps.
+  </div>
+
+  <div class="card">
+    <h2>2 · suara sendiri (custom reference)</h2>
+    <div class="sub" style="margin-bottom:.8rem">
+      F5-TTS clones whoever is in the reference clip — no training needed. Record 3–12 s of
+      one person speaking clearly, without music, then register it as a voice. The
+      transcript must match the clip exactly; auto-transcription is offered but always needs
+      a human check (whisper mishears Indonesian often, and a wrong transcript makes the
+      clone say the wrong sounds).
     </div>
+
+    <div class="row">
+      <div>
+        <label for="vfile">Audio file (wav / mp3 / m4a / flac / ogg)</label>
+        <input type="file" id="vfile" accept="audio/*">
+      </div>
+      <div>
+        <label for="vname">Nama suara</label>
+        <input type="text" id="vname" placeholder="mis. suara-saya" maxlength="32">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="vtext">Transkrip (kosongkan untuk transkrip otomatis)</label>
+        <textarea id="vtext" placeholder="Tulis persis kata-kata yang diucapkan di klip…"></textarea>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:1rem">
+      <div><button id="upload">Daftarkan suara</button></div>
+      <div><button id="rec" class="ghost">● Rekam dari mikrofon</button></div>
+    </div>
+    <div class="status" id="vstatus"></div>
+    <div id="vwarn" class="warn" hidden></div>
+    <div id="vok" class="okline" hidden></div>
   </div>
 </main>
 
@@ -102,77 +140,129 @@ const $ = (id) => document.getElementById(id);
 const textEl = $("text"), countEl = $("count"), voiceEl = $("voice"), nfeEl = $("nfe");
 const goEl = $("go"), prog = $("progress"), statusEl = $("status"), res = $("result");
 const player = $("player"), dl = $("dl"), rinfo = $("rinfo");
+const vfile = $("vfile"), vname = $("vname"), vtext = $("vtext");
+const uploadBtn = $("upload"), recBtn = $("rec");
+const vstatus = $("vstatus"), vwarn = $("vwarn"), vok = $("vok");
 
-const upd = () => { countEl.textContent = textEl.value.length; };
-textEl.addEventListener("input", upd); upd();
+textEl.addEventListener("input", () => { countEl.textContent = textEl.value.length; });
+countEl.textContent = textEl.value.length;
 
-fetch("/api/voices").then(r => r.json()).then(vs => {
+async function loadVoices(select) {
+  const vs = await (await fetch("/api/voices")).json();
   voiceEl.innerHTML = "";
   vs.forEach(v => {
     const o = document.createElement("option");
     o.value = v.name;
-    o.textContent = v.name + " — " + (v.transcript || "").slice(0, 48) + "…";
+    const custom = !["voice_a", "voice_b"].includes(v.name);
+    o.textContent = (custom ? "★ " : "") + v.name + " — " + (v.transcript || "").slice(0, 40) + "…";
     voiceEl.appendChild(o);
   });
-}).catch(() => { voiceEl.innerHTML = "<option value=''>voices unavailable</option>"; });
+  if (select) voiceEl.value = select;
+}
+loadVoices().catch(() => { voiceEl.innerHTML = "<option value=''>voices unavailable</option>"; });
 
 let timer = null;
-
 goEl.addEventListener("click", async () => {
   const text = textEl.value.trim();
   if (text.length < 3) { alert("Teks terlalu pendek."); return; }
-  goEl.disabled = true;
-  res.hidden = true; prog.hidden = false;
-  statusEl.className = "status";
-  statusEl.innerHTML = "mengirim…";
+  goEl.disabled = true; res.hidden = true; prog.hidden = false;
+  statusEl.className = "status"; statusEl.textContent = "mengirim…";
   try {
     const r = await fetch("/api/jobs", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({text, voice: voiceEl.value, nfe: Number(nfeEl.value)})
     });
     if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
-    const {id, position, eta_seconds} = await r.json();
-    poll(id, position, eta_seconds);
+    const {id, eta_seconds} = await r.json();
+    poll(id, eta_seconds);
   } catch (e) {
     prog.hidden = true; goEl.disabled = false;
-    statusEl.className = "status err";
-    statusEl.textContent = "gagal: " + e.message;
-    prog.hidden = false;
+    statusEl.className = "status err"; statusEl.textContent = "gagal: " + e.message;
   }
 });
 
-function poll(id, position, eta) {
-  let ticks = 0;
+function poll(id, eta) {
+  clearInterval(timer);
   timer = setInterval(async () => {
-    ticks++;
     try {
-      const r = await fetch("/api/jobs/" + id);
-      if (!r.ok) throw new Error(r.statusText);
-      const j = await r.json();
+      const j = await (await fetch("/api/jobs/" + id)).json();
       if (j.status === "queued") {
         statusEl.innerHTML = `menunggu antrean · posisi <b>${j.position}</b> · perkiraan <b>${eta}s</b>`;
       } else if (j.status === "running") {
         statusEl.innerHTML = `membuat audio di CPU… <b>${j.elapsed ?? 0}s</b>`;
       } else if (j.status === "done") {
-        clearInterval(timer);
-        prog.hidden = true; goEl.disabled = false;
-        res.hidden = false;
+        clearInterval(timer); prog.hidden = true; goEl.disabled = false; res.hidden = false;
         player.src = j.audio_url + "?t=" + Date.now();
-        dl.href = j.audio_url;
-        dl.setAttribute("download", "tts_" + j.id + ".wav");
-        rinfo.textContent = `${j.seconds_audio}s audio · nfe ${j.nfe} · voice ${j.voice} · dibuat dalam ${j.elapsed}s`;
+        dl.href = j.audio_url; dl.setAttribute("download", "tts_" + j.id + ".wav");
+        rinfo.textContent = `${j.seconds_audio}s audio · nfe ${j.nfe} · voice ${j.voice} · ${j.elapsed}s wall`;
         player.play().catch(() => {});
       } else if (j.status === "error") {
-        clearInterval(timer);
-        prog.hidden = true; goEl.disabled = false;
-        statusEl.className = "status err";
-        statusEl.textContent = "gagal: " + (j.error || "unknown error");
+        clearInterval(timer); prog.hidden = true; goEl.disabled = false;
+        statusEl.className = "status err"; statusEl.textContent = "gagal: " + (j.error || "?");
       }
-    } catch (e) {
-      if (ticks % 10 === 0) statusEl.textContent = "menghubungi server… (" + e.message + ")";
-    }
+    } catch (e) { /* transient network hiccup, next tick retries */ }
   }, 2000);
 }
+
+async function sendVoice(blob, filename) {
+  if (!blob) { vstatus.textContent = "pilih file atau rekam dulu."; return; }
+  uploadBtn.disabled = true; recBtn.disabled = true;
+  vok.hidden = true; vwarn.hidden = true;
+  vstatus.textContent = "mengunggah & memeriksa klip…";
+  const fd = new FormData();
+  fd.append("file", blob, filename || "upload.wav");
+  fd.append("name", (vname.value || "suara-saya").trim());
+  fd.append("transcript", vtext.value.trim());
+  try {
+    const r = await fetch("/api/voices", {method: "POST", body: fd});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    vstatus.textContent = "";
+    const notes = [];
+    if (j.auto_transcribed) notes.push("Transkrip dibuat otomatis oleh whisper — PERIKSA dan perbaiki: transkrip yang salah membuat pelafalan salah.");
+    if (j.clipped) notes.push("Klip menyentuh 0 dB (clipping). Rekaman yang tidak pecah menghasilkan kloning lebih baik.");
+    if (j.warning) notes.push(j.warning);
+    if (notes.length) { vwarn.innerHTML = notes.map(n => "• " + n).join("<br>"); vwarn.hidden = false; }
+    vok.innerHTML = `terdaftar: <b>${j.name}</b> · ${j.seconds}s · rms ${j.rms} · sumber ${j.source_sr} Hz` +
+      `<br>transkrip: “${(j.transcript || "—").slice(0, 160)}”`;
+    vok.hidden = false;
+    if (j.auto_transcribed) vtext.value = j.transcript;
+    await loadVoices(j.name);
+  } catch (e) {
+    vstatus.textContent = "";
+    vwarn.innerHTML = "• gagal: " + e.message;
+    vwarn.hidden = false;
+  } finally {
+    uploadBtn.disabled = false; recBtn.disabled = false;
+  }
+}
+
+uploadBtn.addEventListener("click", () => sendVoice(vfile.files[0], vfile.files[0] && vfile.files[0].name));
+
+let recorder = null, chunks = [];
+recBtn.addEventListener("click", async () => {
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+    recBtn.textContent = "● Rekam dari mikrofon";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      sendVoice(new Blob(chunks, {type: recorder.mimeType || "audio/webm"}), "rekaman.webm");
+    };
+    recorder.start();
+    recBtn.textContent = "■ Stop (bicara 5–10 detik)";
+    vstatus.textContent = "merekam…";
+  } catch (e) {
+    vwarn.innerHTML = "• mikrofon tidak tersedia: " + e.message;
+    vwarn.hidden = false;
+  }
+});
 </script>
 </body>
 </html>

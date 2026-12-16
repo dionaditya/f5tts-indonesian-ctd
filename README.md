@@ -168,7 +168,11 @@ See [models/README.md](models/README.md).
 
 ## Running inference
 
-See [INFERENCE.md](INFERENCE.md). Short version, on a CPU-only box (measured: 141 s for
+- **Mac (Apple Silicon, incl. M5):** [mac/README.md](mac/README.md) — `bash mac/setup_mac.sh`
+  then `./tts_mac.sh "Teks."`.
+- **Browser, no install:** <https://tts.qilion.web.id/generate> — text + voice picker,
+  custom reference upload or microphone recording, job queue on the VPS CPU.
+- **CLI on any box:** [INFERENCE.md](INFERENCE.md). Short version, on a CPU-only box (measured: 141 s for
 4.45 s of audio at `--nfe_step 16`, ASR round-trip 0.87):
 
 ```bash

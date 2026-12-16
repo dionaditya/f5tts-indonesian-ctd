@@ -28,7 +28,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
 MODEL_DIR = Path("/root/tts-model")
@@ -38,6 +38,13 @@ VOCAB = MODEL_DIR / "vocab.txt"
 REFS = MODEL_DIR / "refs"
 JOB_DIR = Path("/var/lib/tts/jobs")
 JOB_DIR.mkdir(parents=True, exist_ok=True)
+# user-supplied reference clips (voice cloning from your own audio)
+UPLOAD_DIR = Path("/var/lib/tts/voices")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+MIN_REF_S, MAX_REF_S = 2.0, 15.0
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_UPLOADS = 40
 
 MAX_TEXT = 400
 ALLOWED_NFE = {8, 12, 16, 24, 32}
@@ -57,20 +64,27 @@ RECENT: list[tuple[float, float]] = []  # (audio_seconds, wall_seconds)
 
 
 def voice_catalog() -> dict[str, dict]:
+    """Built-in references first, then anything uploaded to /var/lib/tts/voices."""
     seen: dict[str, str] = {}
     out: dict[str, dict] = {}
-    for wav in sorted(REFS.glob("*.wav")):
-        digest = hashlib.sha256(wav.read_bytes()).hexdigest()
-        if digest in seen:
-            continue
-        seen[digest] = wav.name
-        txt = wav.with_suffix(".txt")
-        name = wav.stem.replace("ref_", "")
-        out[name] = {
-            "wav": str(wav),
-            "txt": str(txt),
-            "text": txt.read_text(encoding="utf-8").strip() if txt.exists() else "",
-        }
+    for directory, builtin in ((REFS, True), (UPLOAD_DIR, False)):
+        for wav in sorted(directory.glob("*.wav")):
+            digest = hashlib.sha256(wav.read_bytes()).hexdigest()
+            # dedupe built-ins only: a user who uploads a clip identical to a built-in
+            # should still see their voice listed, not silently vanish
+            if builtin and digest in seen:
+                continue
+            seen.setdefault(digest, wav.name)
+            txt = wav.with_suffix(".txt")
+            name = wav.stem.replace("ref_", "")
+            if not builtin and name in out:
+                name = f"{name}_up"
+            out[name] = {
+                "wav": str(wav),
+                "txt": str(txt),
+                "text": txt.read_text(encoding="utf-8").strip() if txt.exists() else "",
+                "builtin": builtin,
+            }
     return out
 
 
@@ -110,6 +124,131 @@ def health():
 def voices():
     return [{"name": k, "transcript": v["text"][:160]}
             for k, v in voice_catalog().items()]
+
+
+_WHISPER = None
+
+
+def _transcribe(path: Path) -> str:
+    """Auto-transcript for an uploaded clip (whisper small, CPU int8). Best effort."""
+    global _WHISPER
+    import numpy as np
+    import soundfile as sf
+    from faster_whisper import WhisperModel
+
+    if _WHISPER is None:
+        _WHISPER = WhisperModel("small", device="cpu", compute_type="int8",
+                                download_root="/var/lib/tts/whisper")
+    audio, sr = sf.read(str(path), dtype="float32")
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
+    if sr != 16000:  # linear resample is fine for ASR
+        idx = np.linspace(0, len(audio) - 1, int(len(audio) * 16000 / sr))
+        audio = np.interp(idx, np.arange(len(audio)), audio).astype("float32")
+    segs, _ = _WHISPER.transcribe(audio, language="id", beam_size=5)
+    return " ".join(s.text.strip() for s in segs).strip()
+
+
+def _prepare_reference(src: Path, dst: Path) -> tuple[float, dict]:
+    """Normalise an uploaded clip to the model's expected format: 24 kHz mono wav.
+
+    Returns (duration_seconds, stats). Raises ValueError with a human-readable message
+    when the clip cannot work as a reference.
+    """
+    import numpy as np
+    import soundfile as sf
+    import torch
+    import torchaudio
+
+    try:
+        data, sr = sf.read(str(src), dtype="float32", always_2d=True)
+    except Exception as e:
+        raise ValueError(f"cannot decode audio ({e.__class__.__name__}); send wav/mp3/flac/ogg/m4a")
+
+    if data.size == 0:
+        raise ValueError("audio file is empty")
+    mono = data.mean(axis=1)
+    dur = len(mono) / float(sr)
+    if dur < MIN_REF_S:
+        raise ValueError(f"reference is {dur:.1f}s; need at least {MIN_REF_S}s of speech")
+    if dur > MAX_REF_S:
+        mono = mono[: int(MAX_REF_S * sr)]
+        dur = MAX_REF_S
+    rms = float(np.sqrt((mono ** 2).mean()))
+    peak = float(np.abs(mono).max())
+    if rms < 0.004:
+        raise ValueError(f"reference is nearly silent (rms {rms:.4f}); record louder")
+    if sr != 24000:
+        mono = torchaudio.functional.resample(
+            torch.from_numpy(mono).unsqueeze(0), sr, 24000).squeeze(0).numpy()
+    sf.write(str(dst), mono, 24000)
+    return dur, {"rms": round(rms, 4), "peak": round(peak, 3), "source_sr": sr,
+                 "clipped": peak > 0.995}
+
+
+@app.post("/api/voices")
+async def upload_voice(file: UploadFile = File(...), name: str = Form(""),
+                       transcript: str = Form(""), auto_transcribe: bool = Form(True)):
+    """Register a custom reference clip for zero-shot cloning.
+
+    Send multipart/form-data with `file` (wav/mp3/flac/ogg/m4a, 2-15 s of one speaker) and
+    optionally `transcript` + `name`. Without a transcript the clip is transcribed by
+    whisper-small, which is convenient but MUST be checked by a human: a wrong transcript
+    makes the clone pronounce the wrong sounds.
+    """
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(400, "empty upload")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"file larger than {MAX_UPLOAD_BYTES // (1024*1024)} MB")
+
+    safe = "".join(c for c in (name or file.filename or "voice").lower()
+                   if c.isalnum() or c in "-_") or "voice"
+    safe = safe[:32]
+    tmp = UPLOAD_DIR / f".upload-{uuid.uuid4().hex}"
+    tmp.write_bytes(raw)
+    wav_out = UPLOAD_DIR / f"{safe}.wav"
+    try:
+        dur, stats = _prepare_reference(tmp, wav_out)
+    except ValueError as e:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, str(e))
+    finally:
+        tmp.unlink(missing_ok=True)
+
+    text = (transcript or "").strip()
+    auto = False
+    if not text and auto_transcribe:
+        try:
+            text = _transcribe(wav_out)
+            auto = True
+        except Exception as e:  # noqa: BLE001 — transcript is optional
+            text = ""
+            stats["asr_error"] = str(e)[:200]
+    wav_out.with_suffix(".txt").write_text(text, encoding="utf-8")
+
+    uploads = sorted(UPLOAD_DIR.glob("*.wav"), key=lambda p: p.stat().st_mtime)
+    for stale in uploads[:-MAX_UPLOADS]:
+        stale.unlink(missing_ok=True)
+        stale.with_suffix(".txt").unlink(missing_ok=True)
+
+    warn = None
+    if not text:
+        warn = "no transcript: the clone will be poor until you supply the words spoken"
+    elif stats.get("clipped"):
+        warn = "clip peaks at 0 dB; a cleaner recording clones better"
+    return {"name": safe, "seconds": round(dur, 2), "transcript": text,
+            "auto_transcribed": auto, **stats, "warning": warn}
+
+
+@app.delete("/api/voices/{name}")
+def delete_voice(name: str):
+    wav = UPLOAD_DIR / f"{name}.wav"
+    if not wav.exists():
+        raise HTTPException(404, "no such uploaded voice (built-in voices cannot be deleted)")
+    wav.unlink()
+    wav.with_suffix(".txt").unlink(missing_ok=True)
+    return {"deleted": name}
 
 
 @app.post("/api/jobs")
