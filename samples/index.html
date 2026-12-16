@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F5-TTS Bahasa Indonesia — finetuned samples</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+         background:#0b0d12; color:#e8ecf1; }
+  header { padding:2.2rem 1.4rem 1.2rem; max-width:820px; margin:0 auto; }
+  h1 { margin:0 0 .4rem; font-size:1.55rem; letter-spacing:-.01em; }
+  .sub { color:#93a1b3; font-size:.92rem; line-height:1.55; }
+  .sub code { background:#171c26; padding:.1rem .35rem; border-radius:4px; }
+  main { max-width:820px; margin:0 auto; padding:0 1.4rem 3rem; }
+  .card { background:#141924; border:1px solid #202836; border-radius:12px;
+           padding:1.1rem 1.2rem; margin:0 0 1rem; }
+  h2 { margin:.1rem 0 .5rem; font-size:1.02rem; color:#c9d7ea; font-weight:600; }
+  .q { color:#9fb0c6; font-size:.9rem; line-height:1.5; margin:.2rem 0 .8rem; }
+  audio { width:100%; margin:.2rem 0; }
+  .meta { color:#6f7f95; font-size:.78rem; margin:.5rem 0 0; }
+  .meta a { color:#6ea8fe; }
+  .ref { margin-top:.9rem; padding-top:.8rem; border-top:1px dashed #232c3b; }
+  .ref strong { display:block; font-size:.75rem; text-transform:uppercase;
+                 letter-spacing:.06em; color:#6f7f95; margin-bottom:.4rem; }
+  footer { max-width:820px; margin:0 auto; padding:0 1.4rem 3rem; color:#5d6b80;
+            font-size:.78rem; line-height:1.6; }
+</style></head>
+<body>
+<header>
+  <h1>Bahasa Indonesia TTS — finetuned F5-TTS</h1>
+  <div class="sub">
+    3 samples generated on an RTX&nbsp;4090 with an
+    F5-TTS&nbsp;v1-Base checkpoint finetuned on 18&nbsp;h of Indonesian podcast audio
+    (5 epochs, whisper-medium transcripts). Voice is cloned zero-shot from a reference
+    clip; each card shows both the output and the reference it was cloned from.
+  </div>
+</header>
+<main>
+
+    <section class="card">
+      <h2>Formal / netral</h2>
+      <p class="q">“Halo semuanya, ini adalah suara hasil latihan model teks ke ucapan bahasa Indonesia. Terima kasih sudah mendengarkan sampai akhir.”</p>
+      <audio controls preload="metadata" src="/samples/sample_1_formal.wav"></audio>
+      <p class="meta">8.54s · 401 KB · 24 kHz mono · ASR round-trip similarity <strong>0.81</strong> ·
+        <a href="/samples/sample_1_formal.wav" download>download wav</a></p>
+      
+        <div class="ref"><strong>reference clip used (voice source)</strong>
+        <audio controls preload="none" src="/refs/ref_sample_1_formal.wav"></audio>
+        <div class="q">“kalau ada keluarga anak yang laki-laki ada perempuan yang mandul pun kehendak karena sifatnya amanah ya ma ya itu makanya hadapnya dengan iman tapi ma ini pertanyaan nih ma mungkin”</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Santai / pagi hari</h2>
+      <p class="q">“Selamat pagi! Hari ini cuacanya cerah sekali, cocok untuk jalan-jalan pagi sambil menikmati secangkir kopi.”</p>
+      <audio controls preload="metadata" src="/samples/sample_2_casual.wav"></audio>
+      <p class="meta">6.27s · 294 KB · 24 kHz mono · ASR round-trip similarity <strong>0.61</strong> ·
+        <a href="/samples/sample_2_casual.wav" download>download wav</a></p>
+      
+        <div class="ref"><strong>reference clip used (voice source)</strong>
+        <audio controls preload="none" src="/refs/ref_sample_2_casual.wav"></audio>
+        <div class="q">“Doanya Doanya moga-moga semua sehat Supaya kita masih bisa merayakan ulang tahun-ulang tahun yang akan datang bersama-sama Yang gimana Fadhi mungkin belum dateng juga sih Well Beda sama kakaknya selalu”</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Pengumuman / CS</h2>
+      <p class="q">“Pesanan Anda sudah kami terima. Total pembayaran tiga ratus lima puluh ribu rupiah, dan paket akan dikirim besok pagi.”</p>
+      <audio controls preload="metadata" src="/samples/sample_3_announcement.wav"></audio>
+      <p class="meta">7.74s · 363 KB · 24 kHz mono · ASR round-trip similarity <strong>0.76</strong> ·
+        <a href="/samples/sample_3_announcement.wav" download>download wav</a></p>
+      
+        <div class="ref"><strong>reference clip used (voice source)</strong>
+        <audio controls preload="none" src="/refs/ref_sample_3_announcement.wav"></audio>
+        <div class="q">“kalau ada keluarga anak yang laki-laki ada perempuan yang mandul pun kehendak karena sifatnya amanah ya ma ya itu makanya hadapnya dengan iman tapi ma ini pertanyaan nih ma mungkin”</div></div>
+    </section>
+</main>
+<footer>
+  Generated on the GPU worker, served statically from this host.
+  Raw files: <code>/samples/*.wav</code> · references: <code>/refs/*.wav</code>
+</footer>
+</body></html>

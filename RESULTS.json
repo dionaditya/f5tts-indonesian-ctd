@@ -1,0 +1,21 @@
+{
+  "corpus": {"episodes": 17, "hours": 18.01, "clips": 5205, "clip_seconds": [4.0, 24.3]},
+  "transcripts": {"model": "faster-whisper medium", "compute_type": "float16", "language": "id"},
+  "tokenizer": {"type": "pinyin", "vocab_tokens": 2545},
+  "base_model": "F5TTS_v1_Base", "pretrained_step": 1250000,
+  "training": {
+    "precision": "bf16", "batch_frames": 2400, "max_samples": 32,
+    "grad_accumulation_steps": 2, "epochs": 15, "updates": 22000,
+    "learning_rate": 1e-05, "warmup_updates": 200,
+    "updates_per_second": 5.3, "minutes_per_epoch": 4.7,
+    "vram_gb": 11.0, "container_ram_gb": [5.3, 6.0],
+    "gpu": "NVIDIA RTX 4090 24GB (SaladCloud)", "wall_clock_minutes": 84
+  },
+  "samples": [
+    {"file": "sample_1_formal.wav", "seconds": 8.54, "asr_similarity": 0.811},
+    {"file": "sample_2_casual.wav", "seconds": 6.27, "asr_similarity": 0.606},
+    {"file": "sample_3_announcement.wav", "seconds": 7.74, "asr_similarity": 0.765}
+  ],
+  "weights": {"file": "F5TTS_ctd_15ep_fp16.safetensors", "mb": 674.2,
+              "sha256": "dbd46ec247eff0c77175062c43237e3037eac03fa1c1b4f676475f7e53696ec1"}
+}
