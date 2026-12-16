@@ -1,0 +1,41 @@
+# CPU generation page + API
+
+Live: <https://tts.qilion.web.id/generate> — type Indonesian text, pick a voice, get a WAV.
+Everything runs on the VPS **CPU** (no GPU). A 4-second sentence takes ~3.5 minutes wall
+clock, so the API is a job queue rather than a blocking call.
+
+| file | what |
+|---|---|
+| `app.py` | FastAPI service: `POST /api/jobs`, `GET /api/jobs/{id}`, `GET /api/jobs/{id}/audio`, `GET /api/voices`, `GET /api/health` |
+| `generate.html` | the page (static file, talks to `/api/*` via nginx) |
+| `smoke_api.py` | end-to-end check: submit → poll → download → verify RIFF/WAVE |
+| `tts-api.service` | systemd unit, `127.0.0.1:8810` |
+| `nginx-location.conf` | `/api/` proxy with 1200 s read timeout + `/generate` shortcut |
+
+## Worker count: measured, not guessed
+
+Same 3.5 s sentence at `--nfe_step 12` on this 16-core VPS, jobs pinned with `taskset`:
+
+| workers × threads | wall clock per wave | throughput | latency per job |
+|---|---|---|---|
+| 1 × 16 | 1 job / 121 s | 1.00× | 121 s |
+| 2 × 8 | 2 jobs / 193 s | 1.24× | 193 s |
+| 4 × 4 | 4 jobs / 326 s | 1.48× | 324 s |
+
+Parallelism buys little (1.5× at 4× the workers) because F5-TTS inference on CPU is
+memory-bandwidth-bound, and latency degrades badly. The service therefore defaults to
+**2 workers × 8 threads** — best throughput/latency compromise for a page a human waits
+on. Override with `TTS_WORKERS` / `TTS_THREADS`.
+
+Memory: each inference process is ~2.2 GB RSS. Four concurrent workers peaked at 13.2 GB of
+23 GB on this box. Note that running the benchmark inside a *terminal-session cgroup* got
+OOM-killed at that level (2.2 GB per process against a smaller cgroup limit); jobs run
+under the systemd unit are unaffected.
+
+## ETA honesty
+
+`/api/jobs` returns `eta_seconds` computed from the last 6 jobs' real wall times, divided by
+worker parallelism as `ceil(position / workers)` waves — not `position / workers`, because
+the measured scaling is 1.24–1.48×, nowhere near linear. First job of the day returns a
+35 s-per-audio-second default (~140 s for a 4 s sentence); measured reality is ~52 s per
+audio second on this hardware.

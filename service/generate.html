@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generate — Indonesian TTS (CPU)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+         background:#0b0d12; color:#e8ecf1; }
+  header, main { max-width:760px; margin:0 auto; padding:2.2rem 1.4rem 0; }
+  h1 { margin:0 0 .35rem; font-size:1.45rem; letter-spacing:-.01em; }
+  .sub { color:#93a1b3; font-size:.9rem; line-height:1.6; }
+  .sub code { background:#171c26; padding:.08rem .32rem; border-radius:4px; }
+  .card { background:#141924; border:1px solid #202836; border-radius:12px;
+          padding:1.2rem; margin:1.2rem 0; }
+  label { display:block; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em;
+          color:#7d8da3; margin:0 0 .4rem; }
+  textarea, select { width:100%; box-sizing:border-box; background:#0e131c; color:#e8ecf1;
+          border:1px solid #253044; border-radius:8px; padding:.7rem .8rem; font:inherit;
+          font-size:.92rem; }
+  textarea { min-height:110px; resize:vertical; line-height:1.5; }
+  .row { display:flex; gap:.9rem; margin-top:.9rem; flex-wrap:wrap; }
+  .row > div { flex:1 1 180px; }
+  .count { text-align:right; font-size:.75rem; color:#5d6b80; margin-top:.3rem; }
+  button { background:#1d2c44; color:#9fc4ff; border:0; border-radius:8px;
+           padding:.7rem 1.1rem; font:inherit; font-size:.9rem; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .bar { height:6px; background:#101722; border-radius:4px; overflow:hidden; margin:.8rem 0 .5rem; }
+  .bar > i { display:block; height:100%; width:20%; background:#3d6fd4;
+             animation:slide 1.4s ease-in-out infinite; }
+  @keyframes slide { 0%{margin-left:-20%} 100%{margin-left:100%} }
+  .status { font-size:.86rem; color:#9fb0c6; min-height:1.3rem; }
+  .status b { color:#c9d7ea; }
+  .err { color:#e8837a; }
+  audio { width:100%; margin:.6rem 0 .2rem; }
+  .meta { color:#6f7f95; font-size:.76rem; }
+  .meta a { color:#6ea8fe; }
+  .hint { font-size:.78rem; color:#5d6b80; line-height:1.6; margin-top:.6rem; }
+  footer { max-width:760px; margin:0 auto; padding:1rem 1.4rem 3rem; color:#5d6b80; font-size:.78rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Generate Indonesian speech</h1>
+  <div class="sub">
+    Finetuned F5-TTS on the VPS <strong>CPU</strong> — no GPU here, so a sentence takes
+    minutes, not seconds. Jobs are queued and run in parallel across workers; leave the
+    tab open and it will fill in when the audio is ready.
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <label for="text">Teks (Indonesian)</label>
+    <textarea id="text" maxlength="400" placeholder="Tulis kalimat bahasa Indonesia di sini…">Selamat pagi, ini contoh suara hasil model teks ke ucapan bahasa Indonesia.</textarea>
+    <div class="count"><span id="count">0</span>/400</div>
+
+    <div class="row">
+      <div>
+        <label for="voice">Voice (reference clip)</label>
+        <select id="voice"><option>loading…</option></select>
+      </div>
+      <div>
+        <label for="nfe">Quality / speed</label>
+        <select id="nfe">
+          <option value="8">8 steps — fastest, roughest</option>
+          <option value="12">12 steps</option>
+          <option value="16" selected>16 steps — default</option>
+          <option value="24">24 steps — slower, cleaner</option>
+          <option value="32">32 steps — slowest</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:1.1rem">
+      <div><button id="go">Generate</button></div>
+    </div>
+
+    <div id="progress" hidden>
+      <div class="bar"><i></i></div>
+      <div class="status" id="status">queued…</div>
+    </div>
+    <div id="result" hidden>
+      <audio id="player" controls></audio>
+      <div class="meta"><span id="rinfo"></span> · <a id="dl" download>download wav</a></div>
+    </div>
+    <div class="hint" id="hint">
+      First job of the day also loads the model (~20 s). Rough cost on this box:
+      ~35 s of CPU time per second of audio at 16 steps.
+    </div>
+  </div>
+</main>
+
+<footer>
+  Samples: <a href="/">tts.qilion.web.id</a> · model files: <a href="/models.html">/models.html</a>
+  · code: <a href="https://github.com/dionaditya/f5tts-indonesian-ctd">github</a>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const textEl = $("text"), countEl = $("count"), voiceEl = $("voice"), nfeEl = $("nfe");
+const goEl = $("go"), prog = $("progress"), statusEl = $("status"), res = $("result");
+const player = $("player"), dl = $("dl"), rinfo = $("rinfo");
+
+const upd = () => { countEl.textContent = textEl.value.length; };
+textEl.addEventListener("input", upd); upd();
+
+fetch("/api/voices").then(r => r.json()).then(vs => {
+  voiceEl.innerHTML = "";
+  vs.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v.name;
+    o.textContent = v.name + " — " + (v.transcript || "").slice(0, 48) + "…";
+    voiceEl.appendChild(o);
+  });
+}).catch(() => { voiceEl.innerHTML = "<option value=''>voices unavailable</option>"; });
+
+let timer = null;
+
+goEl.addEventListener("click", async () => {
+  const text = textEl.value.trim();
+  if (text.length < 3) { alert("Teks terlalu pendek."); return; }
+  goEl.disabled = true;
+  res.hidden = true; prog.hidden = false;
+  statusEl.className = "status";
+  statusEl.innerHTML = "mengirim…";
+  try {
+    const r = await fetch("/api/jobs", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, voice: voiceEl.value, nfe: Number(nfeEl.value)})
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const {id, position, eta_seconds} = await r.json();
+    poll(id, position, eta_seconds);
+  } catch (e) {
+    prog.hidden = true; goEl.disabled = false;
+    statusEl.className = "status err";
+    statusEl.textContent = "gagal: " + e.message;
+    prog.hidden = false;
+  }
+});
+
+function poll(id, position, eta) {
+  let ticks = 0;
+  timer = setInterval(async () => {
+    ticks++;
+    try {
+      const r = await fetch("/api/jobs/" + id);
+      if (!r.ok) throw new Error(r.statusText);
+      const j = await r.json();
+      if (j.status === "queued") {
+        statusEl.innerHTML = `menunggu antrean · posisi <b>${j.position}</b> · perkiraan <b>${eta}s</b>`;
+      } else if (j.status === "running") {
+        statusEl.innerHTML = `membuat audio di CPU… <b>${j.elapsed ?? 0}s</b>`;
+      } else if (j.status === "done") {
+        clearInterval(timer);
+        prog.hidden = true; goEl.disabled = false;
+        res.hidden = false;
+        player.src = j.audio_url + "?t=" + Date.now();
+        dl.href = j.audio_url;
+        dl.setAttribute("download", "tts_" + j.id + ".wav");
+        rinfo.textContent = `${j.seconds_audio}s audio · nfe ${j.nfe} · voice ${j.voice} · dibuat dalam ${j.elapsed}s`;
+        player.play().catch(() => {});
+      } else if (j.status === "error") {
+        clearInterval(timer);
+        prog.hidden = true; goEl.disabled = false;
+        statusEl.className = "status err";
+        statusEl.textContent = "gagal: " + (j.error || "unknown error");
+      }
+    } catch (e) {
+      if (ticks % 10 === 0) statusEl.textContent = "menghubungi server… (" + e.message + ")";
+    }
+  }, 2000);
+}
+</script>
+</body>
+</html>

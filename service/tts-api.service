@@ -1,0 +1,19 @@
+[Unit]
+Description=Indonesian TTS CPU generation API (FastAPI + F5-TTS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/tts-service
+Environment=TTS_WORKERS=2
+Environment=TTS_THREADS=8
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/.venvs/tts/bin/uvicorn app:app --host 127.0.0.1 --port 8810 --workers 1 --timeout-keep-alive 300
+Restart=always
+RestartSec=5
+# generations are slow; keep the service from being killed early
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
