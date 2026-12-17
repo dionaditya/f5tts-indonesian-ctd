@@ -12,6 +12,26 @@ clock, so the API is a job queue rather than a blocking call.
 | `tts-api.service` | systemd unit, `127.0.0.1:8810` |
 | `nginx-location.conf` | `/api/` proxy with 1200 s read timeout + `/generate` shortcut |
 
+## Turning any video/audio into a voice
+
+`pick_ref_clip.py` finds a clean 5–10 s window in a long recording and writes the clip plus
+its exact transcript:
+
+```bash
+python3 pick_ref_clip.py source.wav --out refs/name.wav --window 8 --model small --final-model medium
+```
+
+It transcribes with a cheap model, builds candidate windows **from whole whisper segments**
+(not word timestamps — cutting at a word boundary clipped a syllable: "…ini" became
+"Berini" in our own pick), ranks them by confidence and absence of silence, cuts with
+padding, then re-transcribes only the chosen clip with a better model so the reference
+transcript is exact. `run_yt_refs.sh` wraps yt-dlp + this + registration for YouTube links.
+`verify_voices.py` then proves a voice actually clones: it generates a known sentence per
+voice and scores the whisper round-trip (a valid WAV saying the wrong words is not success).
+
+Watch the memory: whisper-medium needs ~4 GB, and running it inside a tool/session cgroup
+gets OOM-killed — use `systemd-run --scope` for these jobs.
+
 ## Custom reference audio (voice cloning)
 
     POST /api/voices        multipart: file=<audio>, name=<slug>, transcript=<text>
